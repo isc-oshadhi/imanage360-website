@@ -182,6 +182,8 @@ export default function ContactPage() {
     message: moduleLabel ? `I'd like to learn more about the ${moduleLabel} module.` : '',
   });
   const [submitted, setSubmitted] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
 
   // Sync prefill if user arrives via direct URL with module param
   useEffect(() => {
@@ -197,9 +199,48 @@ export default function ContactPage() {
     setForm(prev => ({ ...prev, [e.target.name]: e.target.value }));
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSubmitted(true);
+    setSubmitError('');
+
+    const accessKey = process.env.NEXT_PUBLIC_WEB3FORMS_ACCESS_KEY ?? '';
+    if (!accessKey || accessKey === 'your_web3forms_access_key_here') {
+      setSubmitError('Contact form is not configured yet. Please add your Web3Forms access key.');
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const response = await fetch('https://api.web3forms.com/submit', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({
+          access_key: accessKey,
+          subject: `[iManage360 Contact] ${form.subject || 'New Inquiry'}`,
+          from_name: form.name,
+          name: form.name,
+          email: form.email,
+          company: form.company,
+          phone: form.phone,
+          inquiry_subject: form.subject,
+          message: form.message,
+        }),
+      });
+
+      const data = await response.json();
+      if (response.ok && data.success) {
+        setSubmitted(true);
+      } else {
+        setSubmitError(data.message || 'Something went wrong. Please try again.');
+      }
+    } catch {
+      setSubmitError('Network error. Please check your connection and try again.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -293,9 +334,29 @@ export default function ContactPage() {
                   <label style={labelStyle}>Message</label>
                   <textarea name="message" rows={5} placeholder="Tell us how we can help..." value={form.message} onChange={handleChange} required style={{ ...inputStyle, resize: 'vertical', minHeight: '120px' }} />
                 </div>
+                {submitError && (
+                  <div style={{ backgroundColor: '#FEF2F2', border: '1.5px solid #FCA5A5', borderRadius: '10px', padding: '12px 16px', fontSize: '14px', color: '#B91C1C' }}>
+                    {submitError}
+                  </div>
+                )}
                 {/* Submit */}
-                <button type="submit" style={{ width: '100%', padding: '14px', backgroundColor: BLUE, color: WHITE, border: 'none', borderRadius: '10px', fontSize: '16px', fontWeight: '700', cursor: 'pointer', boxShadow: '0 4px 12px rgba(37,99,235,0.30)' }}>
-                  Send Message →
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  style={{
+                    width: '100%',
+                    padding: '14px',
+                    backgroundColor: isSubmitting ? '#93C5FD' : BLUE,
+                    color: WHITE,
+                    border: 'none',
+                    borderRadius: '10px',
+                    fontSize: '16px',
+                    fontWeight: '700',
+                    cursor: isSubmitting ? 'not-allowed' : 'pointer',
+                    boxShadow: '0 4px 12px rgba(37,99,235,0.30)',
+                  }}
+                >
+                  {isSubmitting ? 'Sending...' : 'Send Message →'}
                 </button>
                 <div style={{ fontSize: '13px', color: GRAY, textAlign: 'center', marginTop: '-8px' }}>
                   We typically respond within 1 business day.
